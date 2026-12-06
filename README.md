@@ -1,11 +1,10 @@
-# TactileLens fine-tuning report
+# TactileLens training report
 
 A single static web page (`index.html`) by Aaron Seth Nagtalon (Aaeyron), part of the TactileLens capstone.
 
 It covers:
 
-- **The data:** im2latex-100k filtered to expressions using general-algebra notation (the source formulas come from physics papers): the filter rules, counts at each step, examples, the leak guard between splits, and the limits.
-- **Two fine-tuning runs** of the app's offline formula model (PP-FormulaNet_plus-S), each scored strict and spacing-normalized, with their training charts.
-- **What changed during fine-tuning:** weight change per part of the model, kinds of mistakes before and after, the model's confidence, and before/after examples.
+- **Part 1: the final offline formula model (v3).** PP-FormulaNet_plus-S fine-tuned on our own worksheet photos and screenshots: the dataset split, what it trained on, training loss and validation per epoch, the held-out test by topic, the versions compared, and the effect in the offline app (wrong formulas reaching Braille 32 -> 3). Seven charts, each with its numbers.
+- **Part 2: early trials on public data.** im2latex-100k filtered to general-algebra notation: filter rules, counts, leak guard, two preliminary fine-tuning runs, what changed during fine-tuning, and an early online vs offline comparison. Kept as written in November 2026.
 
-This repository holds only the page. No datasets, checkpoints or code are included. The page needs no build step: Vercel serves `index.html` as a static site.
+This repository holds only the page. No datasets, checkpoints or code are included; charts are embedded in the page. There is no build step and no server code: Vercel serves `index.html` as a static site.
