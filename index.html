@@ -129,6 +129,20 @@ details summary { padding: 6px 0; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .card { transition: none; } }
 @media print { .totop, .toc { display: none; } .card, .callout, figure { break-inside: avoid; box-shadow: none; } body { background: #fff; } }
 .part2-intro { border-top: 1px solid var(--line); padding-top: 8px; }
+
+/* Part 3 (2026-12-10) */
+.dotplot { width: 100%; height: auto; display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.dotplot .grid { stroke: var(--line); stroke-width: 1; }
+.dotplot .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.dotplot .axis, .dotplot .val { fill: var(--muted); font: 12px var(--body); }
+.dotplot .lab { fill: var(--fg); font: 13px var(--body); }
+.dotplot .val { fill: var(--fg); font-weight: 600; }
+.dotplot .link { stroke: var(--muted); stroke-width: 2; }
+.dotplot .start { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+.dotplot .best { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.dotplot .hit { fill: transparent; }
+.dotplot .row:hover .hit { fill: var(--code-bg); }
+pre.mono { background: var(--code-bg); padding: 12px; border-radius: 6px; overflow-x: auto; white-space: pre; }
 </style>
 <div class="wrap">
 <header id="top">
@@ -161,6 +175,13 @@ details summary { padding: 6px 0; }
       <li><a href="#not-used">Models not used</a></li>
       <li><a href="#limits">Limits</a></li>
       <li><a href="#part-2">Part 2: early trials</a></li>
+      <li><a href="#part-3">Part 3: everything we did</a></li>
+      <li><a href="#own-data">Our own dataset</a></li>
+      <li><a href="#synthetic">Synthetic and im2latex</a></li>
+      <li><a href="#versions">Every version, v1 to v14b</a></li>
+      <li><a href="#page-bench">Whole pages on the phone</a></li>
+      <li><a href="#track-b">Text model (Track B)</a></li>
+      <li><a href="#track-c">Online model LoRA (Track C)</a></li>
     </ul>
   </nav>
 </header>
@@ -535,7 +556,348 @@ physics-paper formulas, not our worksheets.</p>
 <code>tools/training_vl/compare_online_offline.py</code>. Errors in the online run: 0.</p>
 <!-- online-vs-offline:end -->
 
-<footer>Part 1 added 2026-12-06 from the v3 training run, <code>docs/training_runbook.md</code> and the offline
+
+<!-- part-3:start (added 2026-12-10) -->
+<h2 id="part-3">Part 3 &mdash; Everything we did in training</h2>
+<p class="prose">This part puts the whole training story in one place: our own dataset, how the answers were made,
+the extra practice images, the tools, every version we trained after v3, and the other two models we tried.
+Every number is read from the run folders (<code>runs\</code>, <code>evaluations\</code>) or
+<code>docs/training_runbook.md</code>. Nothing is estimated.</p>
+
+<section id="what-ships" class="card">
+<h3>What the app uses today</h3>
+<p class="prose">Offline, the app reads each formula with PaddleOCR's <strong>original</strong> PP-FormulaNet_plus-S and
+reads it again with <strong>our v3</strong>. It shows the reading only when the two agree. Later versions (v4 to v14b) were trained and
+measured, but none of them is in the app.</p>
+<div class="facts">
+  <div class="fact"><b>17</b><span>formula-model training runs after the im2latex trials (v1 to v14b)</span></div>
+  <div class="fact"><b>1</b><span>of them in the app: v3, as the check model</span></div>
+  <div class="fact"><b>7,777</b><span>pictures of our own worksheets</span></div>
+  <div class="fact"><b>0</b><span>test or validation pictures leaked into training</span></div>
+</div>
+</section>
+
+<section id="steps-overall" class="card">
+<h3>How we trained, step by step</h3>
+<ol class="rules prose">
+  <li><strong>Collect.</strong> Pictures of general-algebra worksheets: screenshots and phone photos, sorted by topic.</li>
+  <li><strong>Split first.</strong> Test and validation pictures were set aside before any training, then frozen.</li>
+  <li><strong>Make the answers.</strong> Two AI readers read every training picture. Where they agreed, the reading became the answer. People checked every test answer.</li>
+  <li><strong>Add more practice.</strong> We cut formulas out of whole pages and drew synthetic formulas with a script.</li>
+  <li><strong>Fine-tune.</strong> We used PaddleOCR's own trainer on our laptop GPU, starting from PaddleOCR's model.</li>
+  <li><strong>Pick on validation.</strong> The best epoch was chosen on the 140 validation formulas only.</li>
+  <li><strong>Test once.</strong> The chosen model was scored once on the 84 frozen test formulas, against rules written before testing.</li>
+  <li><strong>Export and try on the phone.</strong> We exported to ONNX and tested on whole pages, checking the Braille output.</li>
+</ol>
+</section>
+
+<section id="own-data" class="card">
+<h3>Our own dataset (delivered 2026-11-18)</h3>
+<p class="prose">7,777 unique pictures in 8 topics. A file name says how the picture was taken:
+<code>ss</code> = screenshot, <code>cap</code> = phone photo. It also says how much of the page it shows:
+<code>S</code> = one formula, <code>M</code>/<code>T</code>/<code>W</code> = bigger parts of a page up to the whole page.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Single-formula (S) pictures</th><th>Count</th></tr></thead><tbody>
+<tr><th scope="row">Training</th><td>2,512</td></tr>
+<tr><th scope="row">Validation (used to pick epochs)</th><td>140 used <span class="pct">(148 made, 8 excluded)</span></td></tr>
+<tr><th scope="row">Frozen test (scored once per model)</th><td>84 used <span class="pct">(91 made, 7 excluded)</span></td></tr>
+<tr><th scope="row">Left out</th><td>89</td></tr>
+<tr class="total"><th scope="row">All S pictures</th><td>2,840</td></tr>
+</tbody></table></div>
+<div class="tablewrap"><table>
+<thead><tr><th>Topic (S pictures)</th><th>Count</th></tr></thead><tbody>
+<tr><th scope="row">Fractions</th><td>482</td></tr>
+<tr><th scope="row">Exponents</th><td>423</td></tr>
+<tr><th scope="row">Linear equations</th><td>405</td></tr>
+<tr><th scope="row">Quadratic equations</th><td>399</td></tr>
+<tr><th scope="row">Radicals</th><td>398</td></tr>
+<tr><th scope="row">Inequalities</th><td>290</td></tr>
+<tr><th scope="row">Polynomials</th><td>268</td></tr>
+<tr><th scope="row">Functions</th><td>175</td></tr>
+<tr class="total"><th scope="row">Screenshots / phone photos</th><td>1,447 / 1,393</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="labels" class="card">
+<h3>How the answers (labels) were made</h3>
+<p class="prose">Nobody could type 2,512 LaTeX answers by hand in time. Instead, two AI readers read every training
+picture: the original offline model and PaddleOCR-VL (the online model). Leak checks against test and validation
+found 0 equal labels, 0 equal pictures and 0 near-duplicate pairs.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Training pictures (2,512)</th><th>Count</th><th>Used?</th></tr></thead><tbody>
+<tr><th scope="row">Both readers agreed</th><td>1,541</td><td>yes (version 1 used only these)</td></tr>
+<tr><th scope="row">They disagreed; PaddleOCR-VL's reading passed the basic checks</th><td>743</td><td>yes (added in version 2)</td></tr>
+<tr><th scope="row">Failed the basic checks</th><td>168</td><td>no</td></tr>
+<tr><th scope="row">Same as a test or validation answer</th><td>60</td><td>no (leak guard)</td></tr>
+<tr class="total"><th scope="row">Training labels used</th><td>2,284</td><td></td></tr>
+</tbody></table></div>
+<p class="prose">Test: all 84 answers checked by a person on a review page (78 accepted as read, 4 given a convention fix,
+2 corrected). Validation: 46 checked by a person, 94 checked by Claude. Results are reported for both groups.</p>
+</section>
+
+<section id="crops" class="card">
+<h3>Formulas cut out of whole pages (crops)</h3>
+<p class="prose">The 4,937 bigger pictures (M, T, W) were run through the app's own layout model, which cut out
+19,843 formulas (9,868 display, 9,975 inline). The app's preprocessing was used, so the crops look like what the phone sees.
+The offline model read every crop and scored its confidence. PaddleOCR-VL, run locally, read 3,156 more crops in 3.6 hours.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Crop list</th><th>Crops</th><th>What is in it</th><th>Used by</th></tr></thead><tbody>
+<tr><th scope="row"><code>crops_v3</code></th><td>4,510</td><td>698 agreed, 2,008 PaddleOCR-VL only, 1,804 offline only (confidence &ge; 0.95)</td><td>v3</td></tr>
+<tr><th scope="row"><code>crops_v4</code></th><td>15,407</td><td>9,883 agreed + 5,524 teacher readings</td><td>v4</td></tr>
+<tr><th scope="row"><code>crops_v5</code></th><td>16,167</td><td>&mdash;</td><td>v5</td></tr>
+<tr><th scope="row"><code>crops_v5_up</code></th><td>17,611</td><td>&mdash;</td><td>v6 to v13</td></tr>
+<tr><th scope="row"><code>crops_v9_bal</code></th><td>22,123</td><td>&mdash;</td><td>v9</td></tr>
+<tr><th scope="row"><code>crops_lines_v14</code></th><td>19,157</td><td>crops + 773 whole text lines</td><td>v14, v14b</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="synthetic" class="card">
+<h3>Synthetic practice formulas and im2latex</h3>
+<p class="prose">A script (<code>make_synthetic_formulas.py</code>) draws general-algebra formulas with 10 fonts and adds
+phone-photo effects: blur, noise and tilt. We know each picture's answer because the script drew it, so these labels have no reading errors.
+The first batch of 2,400 (2,399 used) went into v1 to v5. Later batches each had a fixed seed, so they can be made again exactly.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Synthetic set</th><th>Pictures</th><th>Seed</th><th>Focus</th></tr></thead><tbody>
+<tr><th scope="row"><code>synthetic</code> (first batch)</th><td>2,399</td><td>&mdash;</td><td>general algebra, 8 topics</td></tr>
+<tr><th scope="row"><code>algebra_symbols_v6</code></th><td>19,824</td><td>2027</td><td>symbols</td></tr>
+<tr><th scope="row"><code>topics_v6</code></th><td>12,000</td><td>3031</td><td>the 8 topics</td></tr>
+<tr><th scope="row"><code>words_v8</code></th><td>8,000</td><td>4041</td><td>formulas mixed with words</td></tr>
+<tr><th scope="row"><code>words_v10</code></th><td>12,000</td><td>5051</td><td>whole sentences</td></tr>
+<tr><th scope="row"><code>hard_v12</code></th><td>15,000</td><td>6061</td><td>roots and exponents</td></tr>
+<tr><th scope="row"><code>steps_v13</code></th><td>12,000</td><td>1313</td><td>worked multi-line steps</td></tr>
+</tbody></table></div>
+<p class="prose">For each version from v6 on, the synthetic sets were mixed into one practice list. The v6 to v12 mixes also include
+<strong>8,121 im2latex-100k formulas</strong>, the public set filtered to general algebra in Part 2. v3 used no im2latex.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Practice mix</th><th>Items</th><th>Used by</th></tr></thead><tbody>
+<tr><th scope="row"><code>practice_v6</code></th><td>23,168</td><td>v6 symbols</td></tr>
+<tr><th scope="row"><code>practice_v6_full</code></th><td>42,344</td><td>v6 topics, v6r, v7</td></tr>
+<tr><th scope="row"><code>practice_v8</code></th><td>50,344</td><td>v8</td></tr>
+<tr><th scope="row"><code>practice_v10</code></th><td>62,344</td><td>v10</td></tr>
+<tr><th scope="row"><code>practice_v12</code></th><td>65,344</td><td>v12</td></tr>
+<tr><th scope="row"><code>practice_v13</code></th><td>89,344</td><td>v13</td></tr>
+</tbody></table></div>
+<p class="note prose">The im2latex trials themselves (945 train / 104 validation / 120 test, 2026-11-09 to 11-10) are in Part 2.</p>
+</section>
+
+<section id="tools" class="card">
+<h3>Tools and machine</h3>
+<ul class="limits prose">
+  <li><strong>Machine:</strong> our own laptop with an RTX 4050 Laptop GPU (6 GB) and 15.6 GB of RAM. No Colab, no cloud GPU.</li>
+  <li><strong>Framework:</strong> PaddlePaddle 3.2.1 with PaddleOCR's official formula trainer, in its own Python environment (<code>paddle_formula_env</code>).</li>
+  <li><strong>Export:</strong> Paddle checkpoint to ONNX for the phone. The app's ONNX was checked against PaddleOCR's own output.</li>
+  <li><strong>Charts:</strong> matplotlib for the training charts in Part 1.</li>
+  <li><strong>Safety guards:</strong> a time limit, a free-disk floor and early stopping (patience 3) on every run.</li>
+</ul>
+<div class="tablewrap"><table>
+<thead><tr><th>Our scripts</th><th>What they do</th></tr></thead><tbody>
+<tr><th scope="row"><code>intake.py</code>, <code>split_dataset.py</code></th><td>take in the delivery, split and freeze test and validation</td></tr>
+<tr><th scope="row"><code>build_pseudo_labels.py</code>, <code>finalize_labels.py</code></th><td>make the answers from the two readers, then apply the reviewed fixes</td></tr>
+<tr><th scope="row"><code>crop_formulas.py</code>, <code>filter_crop_labels.py</code>, <code>build_crop_train.py</code></th><td>cut formulas out of pages, filter them and build the crop lists</td></tr>
+<tr><th scope="row"><code>make_synthetic_formulas.py</code></th><td>draw the synthetic formulas</td></tr>
+<tr><th scope="row"><code>train_formula.py</code></th><td>run PaddleOCR's trainer with our data mix and guards</td></tr>
+<tr><th scope="row"><code>export_formula.py</code></th><td>export to ONNX</td></tr>
+<tr><th scope="row"><code>evaluate_formula.py</code>, <code>compare_formula.py</code></th><td>score a model and apply the adoption rule</td></tr>
+</tbody></table></div>
+<details><summary>The exact command that trained v3</summary>
+<pre class="mono">train_formula.py --data &lt;ws&gt;\train_sets\v2 --name own-pseudo-v3 --epochs 10 --batch-size 4 --lr 2e-5
+  --warmup-steps 100 --patience 3 --seed 1024
+  --extra-train &lt;ws&gt;\train_sets\synthetic --extra-ratio 0.9521
+  --extra-train-2 &lt;ws&gt;\train_sets\crops_v3 --extra-ratio-2 1.0
+  --max-minutes 170 --min-free-gb 3 --eval-list &lt;ws&gt;\labels\eval.txt --no-final-eval</pre>
+<p class="note">&lt;ws&gt; = <code>datasets\own\working\20261118_all</code>. 9,078 items per epoch (2,284 real + 2,284 synthetic + 4,510 crops);
+18,180 steps in 4,727 s (79 minutes); stopped early after epoch 8; best epoch 5.</p>
+</details>
+</section>
+
+<section id="versions" class="card">
+<h3>Every version, v1 to v14b</h3>
+<p class="prose">The chart shows each run's validation exact match (strict, on the 140 validation formulas):
+where the run started (open dot) and its best epoch (filled dot). A run that continued from an earlier version
+starts high, so it is the change that counts. Hover a row for details.</p>
+<figure class="vchart">
+<svg viewBox="0 0 760 428" role="img" aria-labelledby="vh-t" class="dotplot" xmlns="http://www.w3.org/2000/svg">
+<title id="vh-t">Validation exact match before and after training, per version</title>
+<line x1="210.0" y1="26" x2="210.0" y2="402" class="grid"/>
+<text x="210.0" y="420" class="axis" text-anchor="middle">50%</text>
+<line x1="340.0" y1="26" x2="340.0" y2="402" class="grid"/>
+<text x="340.0" y="420" class="axis" text-anchor="middle">60%</text>
+<line x1="470.0" y1="26" x2="470.0" y2="402" class="grid"/>
+<text x="470.0" y="420" class="axis" text-anchor="middle">70%</text>
+<line x1="600.0" y1="26" x2="600.0" y2="402" class="grid"/>
+<text x="600.0" y="420" class="axis" text-anchor="middle">80%</text>
+<line x1="730.0" y1="26" x2="730.0" y2="402" class="grid"/>
+<text x="730.0" y="420" class="axis" text-anchor="middle">90%</text>
+<line x1="312.7" y1="26" x2="312.7" y2="402" class="ref"/>
+<text x="316.7" y="20" class="axis">original 57.9%</text>
+<g class="row"><title>Original S (no training): 57.9% (PaddleOCR&#x27;s own model, before any training)</title><rect x="0" y="34.0" width="760" height="26" class="hit"/>
+<text x="198" y="51.0" class="lab" text-anchor="end">Original S (no training)</text>
+<circle cx="312.7" cy="47.0" r="6" class="best"/>
+<text x="322.7" y="51.0" class="val" text-anchor="start">57.9%</text></g>
+<g class="row"><title>v3 crops (in the app): start 57.9% → best 83.6% (best at epoch 5; kept as the check model)</title><rect x="0" y="60.0" width="760" height="26" class="hit"/>
+<text x="198" y="77.0" class="lab" text-anchor="end">v3 crops (in the app)</text>
+<line x1="312.7" y1="73.0" x2="646.8" y2="73.0" class="link"/>
+<circle cx="312.7" cy="73.0" r="5" class="start"/>
+<circle cx="646.8" cy="73.0" r="6" class="best"/>
+<text x="656.8" y="77.0" class="val" text-anchor="start">83.6%</text></g>
+<g class="row"><title>v4 more crops: start 57.9% → best 83.6% (10 epochs)</title><rect x="0" y="86.0" width="760" height="26" class="hit"/>
+<text x="198" y="103.0" class="lab" text-anchor="end">v4 more crops</text>
+<line x1="312.7" y1="99.0" x2="646.8" y2="99.0" class="link"/>
+<circle cx="312.7" cy="99.0" r="5" class="start"/>
+<circle cx="646.8" cy="99.0" r="6" class="best"/>
+<text x="656.8" y="103.0" class="val" text-anchor="start">83.6%</text></g>
+<g class="row"><title>v6 symbols: start 57.9% → best 77.9% (failed after epoch 1)</title><rect x="0" y="112.0" width="760" height="26" class="hit"/>
+<text x="198" y="129.0" class="lab" text-anchor="end">v6 symbols</text>
+<line x1="312.7" y1="125.0" x2="572.7" y2="125.0" class="link"/>
+<circle cx="312.7" cy="125.0" r="5" class="start"/>
+<circle cx="572.7" cy="125.0" r="6" class="best"/>
+<text x="582.7" y="129.0" class="val" text-anchor="start">77.9%</text></g>
+<g class="row"><title>v6r topics: start 57.9% → best 83.6% (8 epochs)</title><rect x="0" y="138.0" width="760" height="26" class="hit"/>
+<text x="198" y="155.0" class="lab" text-anchor="end">v6r topics</text>
+<line x1="312.7" y1="151.0" x2="646.8" y2="151.0" class="link"/>
+<circle cx="312.7" cy="151.0" r="5" class="start"/>
+<circle cx="646.8" cy="151.0" r="6" class="best"/>
+<text x="656.8" y="155.0" class="val" text-anchor="start">83.6%</text></g>
+<g class="row"><title>v7 continue: start 82.9% → best 82.1% (from v6r, lower learning rate)</title><rect x="0" y="164.0" width="760" height="26" class="hit"/>
+<text x="198" y="181.0" class="lab" text-anchor="end">v7 continue</text>
+<line x1="637.7" y1="177.0" x2="627.3" y2="177.0" class="link"/>
+<circle cx="637.7" cy="177.0" r="5" class="start"/>
+<circle cx="627.3" cy="177.0" r="6" class="best"/>
+<text x="617.3" y="181.0" class="val" text-anchor="end">82.1%</text></g>
+<g class="row"><title>v8 words: start 82.9% → best 83.6% (from v6r)</title><rect x="0" y="190.0" width="760" height="26" class="hit"/>
+<text x="198" y="207.0" class="lab" text-anchor="end">v8 words</text>
+<line x1="637.7" y1="203.0" x2="646.8" y2="203.0" class="link"/>
+<circle cx="637.7" cy="203.0" r="5" class="start"/>
+<circle cx="646.8" cy="203.0" r="6" class="best"/>
+<text x="656.8" y="207.0" class="val" text-anchor="start">83.6%</text></g>
+<g class="row"><title>v9 balanced: start 57.9% → best 83.6% (from the original, stopped early)</title><rect x="0" y="216.0" width="760" height="26" class="hit"/>
+<text x="198" y="233.0" class="lab" text-anchor="end">v9 balanced</text>
+<line x1="312.7" y1="229.0" x2="646.8" y2="229.0" class="link"/>
+<circle cx="312.7" cy="229.0" r="5" class="start"/>
+<circle cx="646.8" cy="229.0" r="6" class="best"/>
+<text x="656.8" y="233.0" class="val" text-anchor="start">83.6%</text></g>
+<g class="row"><title>v10 sentences: start 82.9% → best 82.9% (from v8)</title><rect x="0" y="242.0" width="760" height="26" class="hit"/>
+<text x="198" y="259.0" class="lab" text-anchor="end">v10 sentences</text>
+<line x1="637.7" y1="255.0" x2="637.7" y2="255.0" class="link"/>
+<circle cx="637.7" cy="255.0" r="5" class="start"/>
+<circle cx="637.7" cy="255.0" r="6" class="best"/>
+<text x="647.7" y="259.0" class="val" text-anchor="start">82.9%</text></g>
+<g class="row"><title>v11 bigger M model: start 54.3% → best 86.4% (PP-FormulaNet_plus-M; too big for the phone)</title><rect x="0" y="268.0" width="760" height="26" class="hit"/>
+<text x="198" y="285.0" class="lab" text-anchor="end">v11 bigger M model</text>
+<line x1="265.9" y1="281.0" x2="683.2" y2="281.0" class="link"/>
+<circle cx="265.9" cy="281.0" r="5" class="start"/>
+<circle cx="683.2" cy="281.0" r="6" class="best"/>
+<text x="693.2" y="285.0" class="val" text-anchor="start">86.4%</text></g>
+<g class="row"><title>v12 hard roots/exponents: start 82.9% → best 85.0% (from v8; best single S model)</title><rect x="0" y="294.0" width="760" height="26" class="hit"/>
+<text x="198" y="311.0" class="lab" text-anchor="end">v12 hard roots/exponents</text>
+<line x1="637.7" y1="307.0" x2="665.0" y2="307.0" class="link"/>
+<circle cx="637.7" cy="307.0" r="5" class="start"/>
+<circle cx="665.0" cy="307.0" r="6" class="best"/>
+<text x="675.0" y="311.0" class="val" text-anchor="start">85.0%</text></g>
+<g class="row"><title>v13 worked steps: start 85.0% → best 82.9% (from v12; worse)</title><rect x="0" y="320.0" width="760" height="26" class="hit"/>
+<text x="198" y="337.0" class="lab" text-anchor="end">v13 worked steps</text>
+<line x1="665.0" y1="333.0" x2="637.7" y2="333.0" class="link"/>
+<circle cx="665.0" cy="333.0" r="5" class="start"/>
+<circle cx="637.7" cy="333.0" r="6" class="best"/>
+<text x="627.7" y="337.0" class="val" text-anchor="end">82.9%</text></g>
+<g class="row"><title>v14 text lines: start 85.0% → best 78.6% (from v12; stopped after epoch 1)</title><rect x="0" y="346.0" width="760" height="26" class="hit"/>
+<text x="198" y="363.0" class="lab" text-anchor="end">v14 text lines</text>
+<line x1="665.0" y1="359.0" x2="581.8" y2="359.0" class="link"/>
+<circle cx="665.0" cy="359.0" r="5" class="start"/>
+<circle cx="581.8" cy="359.0" r="6" class="best"/>
+<text x="571.8" y="363.0" class="val" text-anchor="end">78.6%</text></g>
+<g class="row"><title>v14b text lines: start 80.0% → best 81.4% (from v14; rejected)</title><rect x="0" y="372.0" width="760" height="26" class="hit"/>
+<text x="198" y="389.0" class="lab" text-anchor="end">v14b text lines</text>
+<line x1="600.0" y1="385.0" x2="618.2" y2="385.0" class="link"/>
+<circle cx="600.0" cy="385.0" r="5" class="start"/>
+<circle cx="618.2" cy="385.0" r="6" class="best"/>
+<text x="628.2" y="389.0" class="val" text-anchor="start">81.4%</text></g>
+</svg>
+<figcaption>Open dot = score before the run; filled dot = best epoch. Gray line = the original model (57.9%).
+Source: <code>validation_history.csv</code> and train logs of each run; v13 from the saved result (its run folder was later
+deleted to free disk space).</figcaption>
+</figure>
+<div class="tablewrap"><table>
+<thead><tr><th>Version</th><th>Date</th><th>Started from</th><th>Extra data</th><th>Steps / time</th><th>Best validation</th><th>Outcome</th></tr></thead><tbody>
+<tr><th scope="row">v1</th><td>11-19</td><td>original</td><td>1,541 agreed labels + synthetic</td><td>10 epochs</td><td>main 114/140</td><td>lost to v2</td></tr>
+<tr><th scope="row">v2</th><td>11-19</td><td>original</td><td>2,284 labels + synthetic</td><td>10 epochs</td><td>main 124/140</td><td>test 73/84 (from 48), rule met</td></tr>
+<tr><th scope="row">v3</th><td>11-19</td><td>original</td><td>v2 + <code>crops_v3</code></td><td>18,180 / 79 min</td><td>83.6% (main 126/140)</td><td><span class="pill ok">in the app as check</span> test 75/84</td></tr>
+<tr><th scope="row">v4</th><td>11-27</td><td>original</td><td>v2 + synthetic + <code>crops_v4</code></td><td>28,550 / 57 min</td><td>83.6%</td><td>no gain over v3</td></tr>
+<tr><th scope="row">v5</th><td>&mdash;</td><td>original</td><td><code>crops_v5</code></td><td>&mdash;</td><td>score not kept</td><td>log empty</td></tr>
+<tr><th scope="row">v6 symbols</th><td>11-27</td><td>original</td><td><code>practice_v6</code> + <code>crops_v5_up</code></td><td>1 epoch / 24 min</td><td>77.9%</td><td>crashed after epoch 1</td></tr>
+<tr><th scope="row">v6 topics</th><td>11-27</td><td>original</td><td><code>practice_v6_full</code></td><td>3,820 / 9 min</td><td>&mdash;</td><td>crashed in epoch 1</td></tr>
+<tr><th scope="row">v6r</th><td>11-27</td><td>original</td><td><code>practice_v6_full</code> + <code>crops_v5_up</code></td><td>69,432 / 239 min</td><td>83.6%</td><td>no gain</td></tr>
+<tr><th scope="row">v7</th><td>11-28</td><td>v6r</td><td>same, lr 1.5e-5</td><td>34,716 / 73 min</td><td>82.1%</td><td>no gain</td></tr>
+<tr><th scope="row">v8 words</th><td>11-28</td><td>v6r</td><td><code>practice_v8</code></td><td>40,036 / 127 min</td><td>83.6%</td><td>base for v10, v12</td></tr>
+<tr><th scope="row">v9 balanced</th><td>11-28</td><td>original</td><td><code>crops_v9_bal</code></td><td>73,610 / 159 min</td><td>83.6%</td><td>no gain</td></tr>
+<tr><th scope="row">v10 sentences</th><td>11-28</td><td>v8</td><td><code>practice_v10</code></td><td>33,627 / 109 min</td><td>82.9%</td><td>no gain</td></tr>
+<tr><th scope="row">v11 M</th><td>11-29</td><td>original M</td><td>bigger PP-FormulaNet_plus-M, batch 2</td><td>81,205 / 370 min</td><td>86.4% (from 54.3%)</td><td>best score, too big and slow for the phone</td></tr>
+<tr><th scope="row">v12 hard</th><td>11-29</td><td>v8</td><td><code>practice_v12</code> (roots, exponents)</td><td>46,036 / 160 min</td><td>85.0%</td><td>best S model; not in the app</td></tr>
+<tr><th scope="row">v13 steps</th><td>12-01</td><td>v12</td><td><code>practice_v13</code></td><td>&mdash;</td><td>82.9%</td><td>worse</td></tr>
+<tr><th scope="row">v14 lines</th><td>12-02</td><td>v12</td><td><code>crops_lines_v14</code></td><td>11,895 / 54 min</td><td>78.6%</td><td>stopped by the disk guard</td></tr>
+<tr><th scope="row">v14b lines</th><td>12-02</td><td>v14</td><td><code>crops_lines_v14</code></td><td>23,790 / 69 min</td><td>81.4%</td><td>rejected</td></tr>
+</tbody></table></div>
+<p class="note prose">&ldquo;Main&rdquo; = notation-normalized exact match, the score the adoption rule decides on. The percentages are PaddleOCR's strict
+exact match. v1 and v2 report only the main score.</p>
+<p class="takeaway prose"><strong>What we learned:</strong> after v3, more of the same kind of data stopped helping; the strict score
+stayed near 83&ndash;85%. The labels for the crops and lines come from AI readers, not people, and their mistakes set the ceiling.
+The bigger M model scored highest, but it is too big and too slow for the phone.</p>
+</section>
+
+<section id="page-bench" class="card">
+<h3>Whole pages on the phone, and the agreement check</h3>
+<p class="prose">Formula scores alone do not show what a blind student gets, so we also scored whole pages by their Braille output.
+<strong>Correct</strong> = right Braille; <strong>wrong</strong> = wrong Braille shown to the student (the worst case); <strong>held</strong> =
+marked <em>Needs review</em> instead of guessed.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Test</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><th scope="row">Phone (Xiaomi), 40 pages / 118 formulas, adding v3 as check</th><td>32 wrong, 11 held, 1.08 s per formula</td><td><strong>3 wrong</strong>, 34 held, 1.75 s per formula</td></tr>
+<tr><th scope="row">Page bench, tuning set: app &rarr; v12 + v3 (correct / wrong)</th><td>31 / 2</td><td>35 / 0</td></tr>
+<tr><th scope="row">Page bench, fresh set: app &rarr; v12 + v3 (correct / wrong)</th><td>36 / 1</td><td>37 / 0</td></tr>
+</tbody></table></div>
+<div class="tablewrap"><table>
+<thead><tr><th>84 test formulas</th><th>Correct</th><th>Wrong</th><th>Held</th></tr></thead><tbody>
+<tr><th scope="row">Original + v3 (the app today)</th><td>47</td><td>0</td><td>37</td></tr>
+<tr><th scope="row">v12 + v3</th><td>67</td><td>2</td><td>15</td></tr>
+<tr><th scope="row">v12 + v3 + re-read on disagreement</th><td>71</td><td>2</td><td>11</td></tr>
+</tbody></table></div>
+<p class="prose">Single models on the same 84: original 47, v3 75, v12 70 right. On 138 camera formulas, an improved agreement step
+went from 121 correct / 2 wrong / 15 held to 130 / 0 / 8 (94.2%).</p>
+<p class="verdict prose"><strong>Not in the app.</strong> The v12 swap and the improved agreement step are on a separate branch.
+The 138-formula result was designed after looking at those formulas and has not been run on the phone.</p>
+</section>
+
+<section id="track-b" class="card">
+<h3>Track B: the text-reading model (PP-OCRv6 recognizer)</h3>
+<p class="prose">The same process, for lines of words. We cut 51,992 text lines from our pages and trained on 2,743 of them
+(1,493 where both readers agreed + 1,250 PaddleOCR-VL readings) plus 12,000 synthetic lines. Batch 64, learning rate 1e-4;
+epoch 1 chosen on validation.</p>
+<div class="facts">
+  <div class="fact"><b>0.72% &rarr; 0.42%</b><span>character error rate on 100 frozen test lines</span></div>
+  <div class="fact"><b>85 &rarr; 89</b><span>of 100 lines read exactly right</span></div>
+  <div class="fact"><b>2 of 100</b><span>meaning-changing mistakes it added (2 allowed)</span></div>
+</div>
+<p class="prose">The rule was met, but exactly at the limit, so this model was <strong>not put in the app</strong>.</p>
+</section>
+
+<section id="track-c" class="card">
+<h3>Track C: LoRA on the online model (PaddleOCR-VL 1.6)</h3>
+<p class="prose">A small adapter (LoRA rank 16; 6.0 M of 965 M weights trainable; vision part frozen) trained on the laptop
+on the 2,399 synthetic formulas. A 50-step test used 2.35 GB of GPU memory at 2.84 s per step. The main run was stopped twice by
+memory and disk limits, so only the step-900 checkpoint exists.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>140 validation formulas</th><th>Base 1.6</th><th>Step 900</th></tr></thead><tbody>
+<tr><th scope="row">Main score (decides)</th><td>126</td><td>131</td></tr>
+<tr><th scope="row">Strict exact</th><td>109</td><td>86</td></tr>
+<tr><th scope="row">Simple-formula regressions (1 allowed)</th><td>&mdash;</td><td>5</td></tr>
+<tr><th scope="row">Median time per formula</th><td>1.41 s</td><td>2.24 s</td></tr>
+</tbody></table></div>
+<p class="prose"><strong>Rule not met</strong>: the adapter dropped list markers and leading minus signs that the synthetic
+pictures never had. The test set was not scored, and the online service still uses PaddleOCR-VL unchanged.</p>
+</section>
+<!-- part-3:end -->
+
+<footer>Part 3 added 2026-12-10 from the run folders, train logs, <code>evaluations\</code> results and the runbook. Part 1 added 2026-12-06 from the v3 training run, <code>docs/training_runbook.md</code> and the offline
 pipeline decision report. Part 2 generated 2026-11-10 from <code>tools/dataset/im2latex_filter_report.py</code> and
 <code>tools/model_prep/train_formula.py</code> outputs; the fine-tuning analysis added 2026-11-11 from
 <code>tools/model_prep/finetune_changes.py</code>, and the online vs offline comparison from
